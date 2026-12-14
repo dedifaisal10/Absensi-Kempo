@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Latihan - Shorinji Kempo (PERKEMI)</title>
+    
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        kempo: {
+                            red: '#991B1B',      // Crimson / Merah Marun Utama
+                            darkred: '#7F1D1D',  // Merah Gelap
+                            lightred: '#FEF2F2', // Merah Sangat Muda
+                            gold: '#D97706',     // Aksen Emas
+                            dark: '#111827',     // Hitam Dojo
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- HTML5-QRCode Library untuk Scanner Kamera -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- QRCode.js untuk Generator QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- JsBarcode untuk Generator Barcode 1D -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+    <style>
+        /* Kustomisasi Scrollbar & Print Styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Styling khusus area scanner */
+        #reader video {
+            border-radius: 0.75rem;
+            object-fit: cover;
+        }
+        #reader__scan_region {
+            background: transparent !important;
+        }
+
+        /* Pengaturan Cetak Kartu Atlet */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-card-area, #printable-card-area * {
+                visibility: visible;
+            }
+            #printable-card-area {
+                position: fixed;
+                left: 50%;
+                top: 50%;
+                transform: translate(-50%, -50%);
+                width: 340px !important;
+                box-shadow: none !important;
+                border: 2px solid #991B1B !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-kempo-red selection:text-white">
+
+    <!-- HEADER / NAVBAR -->
+    <header class="bg-gradient-to-r from-kempo-dark via-neutral-900 to-kempo-darkred text-white shadow-lg border-b-4 border-amber-500 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <!-- Brand & Logo -->
+                <div class="flex items-center gap-3.5">
+                    <!-- Emblem Shorinji Kempo (Tate Manji Stylized / Shield) -->
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-red-700 to-red-950 border-2 border-amber-400 flex items-center justify-center shadow-md shrink-0">
+                        <svg viewBox="0 0 64 64" class="w-8 h-8 text-amber-400 fill-current">
+                            <!-- Perisai & Simbol Keseimbangan Kempo -->
+                            <path d="M32 4L8 14v18c0 14.8 10.2 28.6 24 32 13.8-3.4 24-17.2 24-32V14L32 4zm0 6.5l18 7.5v14c0 11.4-7.8 22.1-18 25.2-10.2-3.1-18-13.8-18-25.2V18l18-7.5z"/>
+                            <path d="M29 18h6v11h11v6H35v11h-6V35H18v-6h11V18z"/>
+                            <circle cx="32" cy="32" r="4" class="text-white fill-current"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-kempo-dark rounded">PERKEMI</span>
+                            <span class="text-xs text-red-200 font-medium tracking-wide">Shorinji Kempo Indonesia</span>
+                        </div>
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+                            Sistem Absensi Latihan Atlet
+                        </h1>
+                        <!-- Nama Dojo Editable -->
+                        <div class="flex items-center gap-1.5 mt-0.5 group">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-400"></i>
+                            <span id="dojo-name-display" class="text-xs sm:text-sm text-slate-300 font-medium">Dojo Utama Kota / Universitas</span>
+                            <button onclick="editDojoName()" title="Ubah Nama Dojo" class="text-slate-400 hover:text-amber-400 p-1 rounded transition">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Jam Digital & Tanggal Real-time -->
+                <div class="flex items-center justify-between md:justify-end gap-4 bg-black/30 px-4 py-2 rounded-xl border border-white/10">
+                    <div class="text-left md:text-right">
+                        <div id="live-date" class="text-xs text-slate-300 font-medium">Memuat tanggal...</div>
+                        <div id="live-clock" class="text-xl sm:text-2xl font-mono font-bold text-amber-400 tracking-wider">00:00:00</div>
+                    </div>
+                    <div class="h-8 w-px bg-white/15"></div>
+                    <div class="text-xs text-slate-300">
+                        <div class="font-semibold text-white">Status Sistem</div>
+                        <div class="flex items-center gap-1.5 text-emerald-400">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Siap Scan
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- NOTIFIKASI BANNER (TOAST / ALERT VISUAL) -->
+    <div id="notification-container" class="fixed top-20 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- STATISTIK RINGKASAN HARIAN -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Total Atlet -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="users" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Total Atlet Terdaftar</p>
+                    <p id="stat-total-athletes" class="text-2xl font-extrabold text-slate-900">0</p>
+                </div>
+            </div>
+
+            <!-- Hadir Hari Ini -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-red-50 text-kempo-red flex items-center justify-center shrink-0">
+                    <i data-lucide="user-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Hadir Hari Ini</p>
+                    <p id="stat-present-today" class="text-2xl font-extrabold text-kempo-red">0</p>
+                </div>
+            </div>
+
+            <!-- Sedang Latihan -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="flame" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Sedang Latihan</p>
+                    <p id="stat-active-training" class="text-2xl font-extrabold text-amber-600">0</p>
+                </div>
+            </div>
+
+            <!-- Selesai Latihan -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Selesai Latihan</p>
+                    <p id="stat-completed-training" class="text-2xl font-extrabold text-emerald-600">0</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- NAVIGASI TAB UTAMA -->
+        <nav class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap sm:flex-nowrap gap-1.5">
+            <button onclick="switchTab('scanner')" id="tab-btn-scanner" class="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all bg-kempo-red text-white shadow-sm">
+                <i data-lucide="scan-line" class="w-4 h-4"></i>
+                <span>Scanner Absensi</span>
+            </button>
+            <button onclick="switchTab('logs')" id="tab-btn-logs" class="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-100">
+                <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                <span>Rekap & Log Kehadiran</span>
+            </button>
+            <button onclick="switchTab('athletes')" id="tab-btn-athletes" class="flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-100">
+                <i data-lucide="id-card" class="w-4 h-4"></i>
+                <span>Data Atlet & Kartu Barcode</span>
+            </button>
+        </nav>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: SCANNER ABSENSI (MASUK & PULANG)                               -->
+        <!-- ===================================================================== -->
+        <section id="tab-scanner" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Kolom Kiri: Pemindai Kamera & Mode Scan -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+                    <div class="p-5 border-b border-slate-100 bg-slate-50/50">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                    <i data-lucide="qr-code" class="w-5 h-5 text-kempo-red"></i>
+                                    Pemindai Barcode / QR Code Atlet
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5">Pilih mode absensi terlebih dahulu sebelum memindai kartu atlet</p>
+                            </div>
+                        </div>
+
+                        <!-- Pemilih Mode Absensi: MASUK vs PULANG -->
+                        <div class="grid grid-cols-2 gap-3 mt-4">
+                            <button id="mode-btn-in" onclick="setScanMode('IN')" class="py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                                <i data-lucide="log-in" class="w-5 h-5"></i>
+                                <div class="text-left">
+                                    <div class="leading-none">ABSEN MASUK</div>
+                                    <div class="text-[10px] font-normal opacity-90 mt-0.5">Datang Latihan</div>
+                                </div>
+                            </button>
+
+                            <button id="mode-btn-out" onclick="setScanMode('OUT')" class="py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-amber-500 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+                                <i data-lucide="log-out" class="w-5 h-5 text-amber-600"></i>
+                                <div class="text-left">
+                                    <div class="leading-none">ABSEN PULANG</div>
+                                    <div class="text-[10px] font-normal text-slate-500 mt-0.5">Selesai Latihan</div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Area Viewport Kamera -->
+                    <div class="p-5 flex-1 flex flex-col items-center justify-center bg-slate-900 relative min-h-[320px]">
+                        <div id="reader" class="w-full max-w-md rounded-xl overflow-hidden shadow-2xl border-2 border-white/20"></div>
+                        
+                        <!-- Placeholder saat kamera belum aktif -->
+                        <div id="camera-placeholder" class="text-center text-slate-300 max-w-sm py-6">
+                            <div class="w-16 h-16 rounded-2xl bg-white/10 mx-auto flex items-center justify-center mb-3">
+                                <i data-lucide="camera" class="w-8 h-8 text-amber-400"></i>
+                            </div>
+                            <h3 class="font-semibold text-white text-base">Kamera Pemindai Nonaktif</h3>
+                            <p class="text-xs text-slate-400 mt-1 mb-4">Klik tombol di bawah untuk mengaktifkan webcam atau kamera HP Anda untuk memindai QR Code / Barcode atlet.</p>
+                            <button onclick="startScanner()" class="px-5 py-2.5 bg-kempo-red hover:bg-kempo-darkred text-white font-semibold text-sm rounded-xl shadow-lg transition inline-flex items-center gap-2">
+                                <i data-lucide="video" class="w-4 h-4"></i>
+                                Aktifkan Kamera Scanner
+                            </button>
+                        </div>
+
+                        <!-- Kontrol Kamera Aktif -->
+                        <div id="camera-controls" class="hidden mt-4 flex flex-wrap items-center justify-center gap-2">
+                            <span id="active-mode-badge" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                MODE: ABSEN MASUK
+                            </span>
+                            <button onclick="stopScanner()" class="px-3.5 py-1.5 bg-red-600/80 hover:bg-red-600 text-white text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5">
+                                <i data-lucide="video-off" class="w-3.5 h-3.5"></i>
+                                Matikan Kamera
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Input Manual NIA / ID Atlet -->
+                    <div class="p-4 bg-slate-50 border-t border-slate-200/80">
+                        <form onsubmit="handleManualSubmit(event)" class="flex flex-col sm:flex-row gap-2">
+                            <div class="relative flex-1">
+                                <i data-lucide="keyboard" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="manual-nia-input" placeholder="Ketik Nomor Induk Atlet (misal: KMP-001) lalu Enter..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-kempo-red focus:border-kempo-red uppercase">
+                            </div>
+                            <button type="submit" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition shrink-0 flex items-center justify-center gap-2">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                Proses ID
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Simulasi Scan Cepat & Hasil Scan Terakhir -->
+                <div class="lg:col-span-5 flex flex-col gap-6">
+                    
+                    <!-- Hasil Scan Terakhir -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                        <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 mb-3">
+                            <i data-lucide="activity" class="w-4 h-4 text-kempo-red"></i>
+                            Aktivitas Scan Terakhir
+                        </h3>
+                        <div id="last-scan-card" class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center py-8">
+                            <p class="text-sm text-slate-500">Belum ada pemindaian pada sesi ini.</p>
+                            <p class="text-xs text-slate-400 mt-1">Arahkan kartu QR/Barcode ke kamera atau gunakan simulasi di bawah.</p>
+                        </div>
+                    </div>
+
+                    <!-- Panel Simulasi Scan Cepat (Tanpa Kamera) -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex-1 flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+                                    Simulasi Scan Cepat (Tanpa Kamera)
+                                </h3>
+                                <p class="text-xs text-slate-500">Klik tombol scan pada atlet untuk simulasi sesuai mode aktif (<span id="sim-mode-label" class="font-bold text-emerald-600">MASUK</span>)</p>
+                            </div>
+                        </div>
+
+                        <div id="quick-sim-list" class="space-y-2 max-h-[290px] overflow-y-auto pr-1">
+                            <!-- Diisi via JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: REKAP & LOG KEHADIRAN HARIAN                                   -->
+        <!-- ===================================================================== -->
+        <section id="tab-logs" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <!-- Toolbar Filter & Export -->
+                <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Log Kehadiran Latihan</h2>
+                        <p class="text-xs text-slate-500">Rekap waktu datang, pulang, durasi latihan, dan status atlet</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <!-- Filter Tanggal -->
+                        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                            <i data-lucide="calendar" class="w-4 h-4 text-slate-500"></i>
+                            <input type="date" id="filter-date" onchange="renderAttendanceLogs()" class="bg-transparent text-sm font-medium text-slate-700 focus:outline-none">
+                        </div>
+
+                        <!-- Export CSV -->
+                        <button onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition inline-flex items-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            Export CSV / Excel
+                        </button>
+
+                        <!-- Reset Log Tanggal Ini -->
+                        <button onclick="confirmResetDailyLogs()" class="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold rounded-xl border border-red-200 transition inline-flex items-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            Reset Hari Ini
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabel Log Absensi -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">NIA</th>
+                                <th class="py-3.5 px-4">Nama Atlet (Kenshi)</th>
+                                <th class="py-3.5 px-4">Tingkatan</th>
+                                <th class="py-3.5 px-4">Waktu Masuk</th>
+                                <th class="py-3.5 px-4">Waktu Pulang</th>
+                                <th class="py-3.5 px-4">Durasi Latihan</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Aksi Cepat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendance-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: MANAJEMEN DATA ATLET & GENERATOR KARTU BARCODE                 -->
+        <!-- ===================================================================== -->
+        <section id="tab-athletes" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Form Tambah Atlet Baru -->
+                <div class="lg:col-span-4 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 h-fit">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                        <i data-lucide="user-plus" class="w-5 h-5 text-kempo-red"></i>
+                        Tambah Atlet (Kenshi) Baru
+                    </h2>
+
+                    <form onsubmit="handleAddAthlete(event)" class="space-y-4 mt-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Induk Atlet (NIA / ID) *</label>
+                            <input type="text" id="new-nia" required placeholder="Contoh: KMP-007" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-kempo-red">
+                            <p class="text-[11px] text-slate-400 mt-1">Digunakan sebagai kode unik QR & Barcode</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Atlet *</label>
+                            <input type="text" id="new-name" required placeholder="Nama lengkap Kenshi..." class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-kempo-red">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tingkatan (Kyu / Dan) *</label>
+                            <select id="new-rank" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-kempo-red">
+                                <option value="Minarai (Sabuk Putih)">Minarai (Sabuk Putih)</option>
+                                <option value="Kyu VI (Sabuk Kuning)">Kyu VI (Sabuk Kuning)</option>
+                                <option value="Kyu V (Sabuk Oranye)">Kyu V (Sabuk Oranye)</option>
+                                <option value="Kyu IV (Sabuk Hijau)">Kyu IV (Sabuk Hijau)</option>
+                                <option value="Kyu III (Sabuk Biru)">Kyu III (Sabuk Biru)</option>
+                                <option value="Kyu II (Sabuk Cokelat)">Kyu II (Sabuk Cokelat)</option>
+                                <option value="Kyu I (Sabuk Cokelat)">Kyu I (Sabuk Cokelat)</option>
+                                <option value="I Dan (Sabuk Hitam)">I Dan (Sabuk Hitam)</option>
+                                <option value="II Dan (Sabuk Hitam)">II Dan (Sabuk Hitam)</option>
+                                <option value="III Dan (Sabuk Hitam)">III Dan (Sabuk Hitam)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Dojo / Ranting *</label>
+                            <input type="text" id="new-dojo" required placeholder="Contoh: Dojo Universitas / Kota" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-kempo-red">
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 px-4 bg-kempo-red hover:bg-kempo-darkred text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            Simpan Data Atlet
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Daftar Atlet & Generator Kartu -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Daftar Atlet Terdaftar</h2>
+                            <p class="text-xs text-slate-500">Klik "Lihat Kartu" untuk menampilkan & mencetak Kartu Barcode / QR Code atlet</p>
+                        </div>
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="search-athlete" onkeyup="renderAthletesTable()" placeholder="Cari nama atau NIA..." class="pl-9 pr-3 py-1.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-kempo-red">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                                    <th class="py-3 px-4">NIA</th>
+                                    <th class="py-3 px-4">Nama Atlet</th>
+                                    <th class="py-3 px-4">Tingkatan</th>
+                                    <th class="py-3 px-4">Dojo</th>
+                                    <th class="py-3 px-4 text-right">Kartu & Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="athletes-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p class="font-medium text-slate-600">Sistem Absensi Latihan Shorinji Kempo (PERKEMI) &bull; Berbasis QR Code & Barcode</p>
+            <p>Demi Tanah Air, Demi Persaudaraan, Demi Kemanusiaan</p>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL KARTU TANDA ATLET (ID CARD SIAP CETAK)                           -->
+    <!-- ===================================================================== -->
+    <div id="id-card-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="id-card" class="w-5 h-5 text-kempo-red"></i>
+                    Kartu Tanda Atlet (Kenshi)
+                </h3>
+                <button onclick="closeIdCardModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Desain Kartu Atlet (Printable Area) -->
+            <div id="printable-card-area" class="mx-auto w-full max-w-[330px] rounded-2xl overflow-hidden shadow-lg border-2 border-kempo-red bg-white">
+                <!-- Header Kartu -->
+                <div class="bg-gradient-to-r from-kempo-dark via-neutral-900 to-kempo-darkred text-white p-4 border-b-4 border-amber-500 relative">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-red-800 border border-amber-400 flex items-center justify-center shrink-0">
+                            <svg viewBox="0 0 64 64" class="w-6 h-6 text-amber-400 fill-current">
+                                <path d="M32 4L8 14v18c0 14.8 10.2 28.6 24 32 13.8-3.4 24-17.2 24-32V14L32 4zm0 6.5l18 7.5v14c0 11.4-7.8 22.1-18 25.2-10.2-3.1-18-13.8-18-25.2V18l18-7.5z"/>
+                                <path d="M29 18h6v11h11v6H35v11h-6V35H18v-6h11V18z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">PERKEMI INDONESIA</div>
+                            <div class="text-sm font-extrabold leading-tight">KARTU ABSENSI KENSHI</div>
+                            <div id="card-dojo-header" class="text-[10px] text-slate-300">Shorinji Kempo</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Isi Kartu -->
+                <div class="p-5 text-center bg-gradient-to-b from-slate-50 to-white space-y-3">
+                    <div>
+                        <span id="card-nia-badge" class="inline-block px-3 py-0.5 rounded-full bg-red-100 text-kempo-red font-mono font-bold text-xs tracking-wider">KMP-001</span>
+                        <h4 id="card-athlete-name" class="text-lg font-extrabold text-slate-900 mt-1 leading-tight">Nama Atlet</h4>
+                        <p id="card-athlete-rank" class="text-xs font-semibold text-amber-700 mt-0.5">Kyu I (Sabuk Cokelat)</p>
+                        <p id="card-athlete-dojo" class="text-[11px] text-slate-500">Dojo Utama</p>
+                    </div>
+
+                    <!-- QR Code Container -->
+                    <div class="flex justify-center py-2">
+                        <div id="card-qrcode" class="p-2.5 bg-white rounded-xl border border-slate-200 shadow-sm"></div>
+                    </div>
+
+                    <!-- Barcode 1D Container -->
+                    <div class="pt-1 border-t border-slate-100 flex flex-col items-center">
+                        <svg id="card-barcode" class="max-w-full h-12"></svg>
+                    </div>
+                </div>
+
+                <!-- Footer Kartu -->
+                <div class="bg-kempo-dark text-white text-[10px] py-2 px-4 text-center tracking-wide">
+                    Pindai QR Code atau Barcode saat Masuk & Pulang Latihan
+                </div>
+            </div>
+
+            <!-- Tombol Aksi Modal -->
+            <div class="flex items-center gap-3 pt-2">
+                <button onclick="window.print()" class="flex-1 py-2.5 px-4 bg-kempo-red hover:bg-kempo-darkred text-white font-semibold text-sm rounded-xl shadow transition flex items-center justify-center gap-2">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    Cetak Kartu Atlet
+                </button>
+                <button onclick="closeIdCardModal()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL KONFIRMASI KUSTOM (PENGGANTI CONFIRM/ALERT BAWAAN BROWSER)      -->
+    <!-- ===================================================================== -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-red-600">
+                <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Konfirmasi</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed">Apakah Anda yakin?</p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">
+                    Batal
+                </button>
+                <button id="confirm-yes-btn" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-sm rounded-xl shadow-sm transition">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT NAMA DOJO -->
+    <div id="dojo-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                <i data-lucide="map-pin" class="w-5 h-5 text-kempo-red"></i>
+                Pengaturan Nama Dojo
+            </h3>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Dojo / Ranting PERKEMI</label>
+                <input type="text" id="dojo-name-input" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-kempo-red" placeholder="Misal: Dojo Universitas Indonesia">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeDojoModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl">Batal</button>
+                <button onclick="saveDojoName()" class="px-4 py-2 bg-kempo-red hover:bg-kempo-darkred text-white font-semibold text-sm rounded-xl">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT LOGIC                                                      -->
+    <!-- ===================================================================== -->
+    <script>
+        // --- 1. INISIALISASI STATE & DATA AWAL (DUMMY DATA REALISTIS) ---
+        const STORAGE_KEYS = {
+            ATHLETES: 'kempo_athletes_v1',
+            LOGS: 'kempo_attendance_logs_v1',
+            DOJO: 'kempo_dojo_name_v1'
+        };
+
+        const DEFAULT_ATHLETES = [
+            { nia: 'KMP-001', name: 'Rizky Pratama Wijaya', rank: 'II Dan (Sabuk Hitam)', dojo: 'Dojo Utama Kota' },
+            { nia: 'KMP-002', name: 'Siti Rahmawati Putri', rank: 'I Dan (Sabuk Hitam)', dojo: 'Dojo Universitas' },
+            { nia: 'KMP-003', name: 'Ahmad Fauzan Hakim', rank: 'Kyu I (Sabuk Cokelat)', dojo: 'Dojo Universitas' },
+            { nia: 'KMP-004', name: 'Nadia Kusuma Dewi', rank: 'Kyu II (Sabuk Cokelat)', dojo: 'Dojo Utama Kota' },
+            { nia: 'KMP-005', name: 'Bima Sakti Nugroho', rank: 'Kyu III (Sabuk Biru)', dojo: 'Dojo Ranting Selatan' },
+            { nia: 'KMP-006', name: 'Putri Ayu Lestari', rank: 'Kyu IV (Sabuk Hijau)', dojo: 'Dojo Ranting Selatan' }
+        ];
+
+        let athletes = [];
+        let attendanceLogs = [];
+        let currentScanMode = 'IN'; // 'IN' (Masuk) atau 'OUT' (Pulang)
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let lastScannedCode = null;
+        let lastScannedTime = 0;
+        let confirmCallback = null;
+
+        // --- 2. FUNGSI UTILITY TANGGAL & WAKTU ---
+        function getTodayDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatTime(dateObj) {
+            return dateObj.toTimeString().split(' ')[0]; // HH:MM:SS
+        }
+
+        function calculateDuration(startTimeStr, endTimeStr) {
+            if (!startTimeStr || !endTimeStr) return '-';
+            const [h1, m1, s1] = startTimeStr.split(':').map(Number);
+            const [h2, m2, s2] = endTimeStr.split(':').map(Number);
+            
+            let diffSeconds = (h2 * 3600 + m2 * 60 + s2) - (h1 * 3600 + m1 * 60 + s1);
+            if (diffSeconds < 0) diffSeconds = 0;
+
+            const hours = Math.floor(diffSeconds / 3600);
+            const minutes = Math.floor((diffSeconds % 3600) / 60);
+            const seconds = diffSeconds % 60;
+
+            if (hours > 0) {
+                return `${hours} jam ${minutes} mnt`;
+            } else if (minutes > 0) {
+                return `${minutes} mnt ${seconds} dtk`;
+            } else {
+                return `${seconds} detik`;
+            }
+        }
+
+        function updateLiveClock() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('live-date').textContent = now.toLocaleDateString('id-ID', options);
+            document.getElementById('live-clock').textContent = formatTime(now);
+        }
+
+        // --- 3. WEB AUDIO API (SUARA BEEP FEEDBACK) ---
+        function playBeep(type = 'success') {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                if (type === 'success') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); // Nada tinggi jernih
+                    oscillator.frequency.exponentialRampToValueAtTime(1174.66, audioCtx.currentTime + 0.12);
+                    gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                    oscillator.start();
+                    oscillator.stop(audioCtx.currentTime + 0.25);
+                } else {
+                    oscillator.type = 'sawtooth';
+                    oscillator.frequency.setValueAtTime(240, audioCtx.currentTime); // Nada rendah peringatan
+                    gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+                    oscillator.start();
+                    oscillator.stop(audioCtx.currentTime + 0.35);
+                }
+            } catch (e) {
+                console.warn('AudioContext tidak didukung atau diblokir browser:', e);
+            }
+        }
+
+        // --- 4. NOTIFIKASI VISUAL (TOAST BANNER) ---
+        function showNotification(title, message, type = 'success') {
+            const container = document.getElementById('notification-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-500',
+                warning: 'bg-amber-900 text-white border-amber-500',
+                error: 'bg-red-900 text-white border-red-500'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                warning: 'alert-circle',
+                error: 'x-octagon'
+            };
+
+            toast.className = `${styles[type]} border-l-4 p-4 rounded-xl shadow-2xl flex items-start gap-3 pointer-events-auto transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                    <h4 class="font-bold text-sm">${title}</h4>
+                    <p class="text-xs opacity-90 mt-0.5">${message}</p>
+                </div>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        // --- 5. PENYIMPANAN LOCALSTORAGE ---
+        function loadData() {
+            const savedAthletes = localStorage.getItem(STORAGE_KEYS.ATHLETES);
+            const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+            const savedDojo = localStorage.getItem(STORAGE_KEYS.DOJO);
+
+            if (savedAthletes) {
+                athletes = JSON.parse(savedAthletes);
+            } else {
+                athletes = [...DEFAULT_ATHLETES];
+                saveAthletes();
+            }
+
+            if (savedLogs) {
+                attendanceLogs = JSON.parse(savedLogs);
+            } else {
+                attendanceLogs = [];
+            }
+
+            if (savedDojo) {
+                document.getElementById('dojo-name-display').textContent = savedDojo;
+            }
+        }
+
+        function saveAthletes() {
+            localStorage.setItem(STORAGE_KEYS.ATHLETES, JSON.stringify(athletes));
+        }
+
+        function saveLogs() {
+            localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(attendanceLogs));
+        }
+
+        // --- 6. PENGATURAN NAMA DOJO ---
+        function editDojoName() {
+            const currentName = document.getElementById('dojo-name-display').textContent;
+            document.getElementById('dojo-name-input').value = currentName;
+            document.getElementById('dojo-modal').classList.remove('hidden');
+            document.getElementById('dojo-modal').classList.add('flex');
+        }
+
+        function closeDojoModal() {
+            document.getElementById('dojo-modal').classList.add('hidden');
+            document.getElementById('dojo-modal').classList.remove('flex');
+        }
+
+        function saveDojoName() {
+            const newName = document.getElementById('dojo-name-input').value.trim();
+            if (newName) {
+                document.getElementById('dojo-name-display').textContent = newName;
+                localStorage.setItem(STORAGE_KEYS.DOJO, newName);
+                showNotification('Dojo Diperbarui', `Nama dojo diubah menjadi ${newName}`, 'success');
+            }
+            closeDojoModal();
+        }
+
+        // --- 7. NAVIGASI TAB ---
+        function switchTab(tabName) {
+            const tabs = ['scanner', 'logs', 'athletes'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                
+                if (t === tabName) {
+                    section.classList.remove('hidden');
+                    btn.className = 'flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all bg-kempo-red text-white shadow-sm';
+                } else {
+                    section.classList.add('hidden');
+                    btn.className = 'flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-100';
+                }
+            });
+
+            if (tabName === 'logs') renderAttendanceLogs();
+            if (tabName === 'athletes') renderAthletesTable();
+            if (tabName === 'scanner') renderQuickSimList();
+        }
+
+        // --- 8. MODE SCANNER (MASUK vs PULANG) & LOGIKA ABSENSI ---
+        function setScanMode(mode) {
+            currentScanMode = mode;
+            const btnIn = document.getElementById('mode-btn-in');
+            const btnOut = document.getElementById('mode-btn-out');
+            const badge = document.getElementById('active-mode-badge');
+            const simLabel = document.getElementById('sim-mode-label');
+
+            if (mode === 'IN') {
+                btnIn.className = 'py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all';
+                btnOut.className = 'py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-amber-500 font-bold text-sm flex items-center justify-center gap-2 transition-all';
+                
+                badge.textContent = 'MODE: ABSEN MASUK';
+                badge.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                
+                simLabel.textContent = 'MASUK';
+                simLabel.className = 'font-bold text-emerald-600';
+            } else {
+                btnOut.className = 'py-3 px-4 rounded-xl border-2 border-amber-500 bg-amber-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all';
+                btnIn.className = 'py-3 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-emerald-600 font-bold text-sm flex items-center justify-center gap-2 transition-all';
+                
+                badge.textContent = 'MODE: ABSEN PULANG';
+                badge.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                
+                simLabel.textContent = 'PULANG';
+                simLabel.className = 'font-bold text-amber-600';
+            }
+            renderQuickSimList();
+        }
+
+        function processScan(rawCode, forceMode = null) {
+            const nia = rawCode.trim().toUpperCase();
+            const mode = forceMode || currentScanMode;
+            const now = Date.now();
+
+            // Cegah double scan dalam waktu 3 detik untuk ID yang sama
+            if (nia === lastScannedCode && (now - lastScannedTime) < 3000 && !forceMode) {
+                return;
+            }
+            lastScannedCode = nia;
+            lastScannedTime = now;
+
+            // Cari atlet berdasarkan NIA
+            const athlete = athletes.find(a => a.nia.toUpperCase() === nia);
+            if (!athlete) {
+                playBeep('error');
+                showNotification('ID Tidak Dikenali', `Kode "${nia}" tidak terdaftar dalam database atlet.`, 'error');
+                updateLastScanCard(null, mode, `Kode "${nia}" tidak ditemukan`);
+                return;
+            }
+
+            const today = getTodayDateString();
+            const currentTime = formatTime(new Date());
+            const existingLogIndex = attendanceLogs.findIndex(log => log.date === today && log.nia === athlete.nia);
+
+            if (mode === 'IN') {
+                // Validasi Absen Masuk
+                if (existingLogIndex !== -1) {
+                    const log = attendanceLogs[existingLogIndex];
+                    playBeep('error');
+                    if (log.timeOut) {
+                        showNotification('Sudah Selesai Latihan', `${athlete.name} sudah melakukan absen masuk & pulang hari ini.`, 'warning');
+                    } else {
+                        showNotification('Sudah Absen Masuk', `${athlete.name} sudah tercatat masuk pada pukul ${log.timeIn}.`, 'warning');
+                    }
+                    updateLastScanCard(athlete, 'WARNING', `Sudah tercatat masuk pukul ${log.timeIn}`);
+                    return;
+                }
+
+                // Catat Absen Masuk Baru
+                const newLog = {
+                    id: Date.now().toString(),
+                    date: today,
+                    nia: athlete.nia,
+                    name: athlete.name,
+                    rank: athlete.rank,
+                    dojo: athlete.dojo,
+                    timeIn: currentTime,
+                    timeOut: null
+                };
+
+                attendanceLogs.unshift(newLog);
+                saveLogs();
+                playBeep('success');
+                showNotification('Absen Masuk Berhasil', `Selamat berlatih, ${athlete.name} (${currentTime})`, 'success');
+                updateLastScanCard(athlete, 'IN', currentTime);
+
+            } else if (mode === 'OUT') {
+                // Validasi Absen Pulang
+                if (existingLogIndex === -1) {
+                    playBeep('error');
+                    showNotification('Belum Absen Masuk!', `${athlete.name} belum melakukan absen masuk hari ini.`, 'error');
+                    updateLastScanCard(athlete, 'ERROR', 'Gagal Pulang: Belum Absen Masuk');
+                    return;
+                }
+
+                const log = attendanceLogs[existingLogIndex];
+                if (log.timeOut) {
+                    playBeep('error');
+                    showNotification('Sudah Absen Pulang', `${athlete.name} sudah tercatat pulang pada pukul ${log.timeOut}.`, 'warning');
+                    updateLastScanCard(athlete, 'WARNING', `Sudah pulang pukul ${log.timeOut}`);
+                    return;
+                }
+
+                // Catat Absen Pulang
+                log.timeOut = currentTime;
+                saveLogs();
+                playBeep('success');
+                const duration = calculateDuration(log.timeIn, log.timeOut);
+                showNotification('Absen Pulang Berhasil', `Terima kasih ${athlete.name}. Durasi latihan: ${duration}`, 'success');
+                updateLastScanCard(athlete, 'OUT', `${currentTime} (Durasi: ${duration})`);
+            }
+
+            // Perbarui semua tampilan
+            updateDashboardStats();
+            renderQuickSimList();
+            renderAttendanceLogs();
+        }
+
+        function handleManualSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('manual-nia-input');
+            if (input.value.trim()) {
+                processScan(input.value.trim());
+                input.value = '';
+            }
+        }
+
+        function updateLastScanCard(athlete, status, detailText) {
+            const card = document.getElementById('last-scan-card');
+            if (!athlete) {
+                card.innerHTML = `
+                    <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800">
+                        <div class="font-bold text-sm">Pemindaian Gagal</div>
+                        <div class="text-xs mt-1">${detailText}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            let badgeHtml = '';
+            let bgClass = 'bg-slate-50 border-slate-200';
+
+            if (status === 'IN') {
+                badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">ABSEN MASUK</span>';
+                bgClass = 'bg-emerald-50/70 border-emerald-200';
+            } else if (status === 'OUT') {
+                badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">ABSEN PULANG</span>';
+                bgClass = 'bg-amber-50/70 border-amber-200';
+            } else {
+                badgeHtml = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">PERINGATAN</span>';
+                bgClass = 'bg-red-50/70 border-red-200';
+            }
+
+            card.className = `p-4 rounded-xl border transition-all ${bgClass}`;
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-mono text-xs font-bold text-slate-600">${athlete.nia}</span>
+                    ${badgeHtml}
+                </div>
+                <h4 class="font-extrabold text-base text-slate-900">${athlete.name}</h4>
+                <p class="text-xs text-slate-600">${athlete.rank} &bull; ${athlete.dojo}</p>
+                <div class="mt-3 pt-2.5 border-t border-black/5 text-xs font-semibold text-slate-800 flex items-center justify-center gap-1.5">
+                    <i data-lucide="clock" class="w-3.5 h-3.5 text-kempo-red"></i>
+                    <span>${detailText}</span>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // --- 9. KAMERA SCANNER (HTML5-QRCODE) ---
+        async function startScanner() {
+            const placeholder = document.getElementById('camera-placeholder');
+            const controls = document.getElementById('camera-controls');
+
+            try {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader");
+                }
+
+                placeholder.classList.add('hidden');
+                controls.classList.remove('hidden');
+
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    {
+                        fps: 10,
+                        qrbox: { width: 240, height: 240 }
+                    },
+                    (decodedText) => {
+                        processScan(decodedText);
+                    },
+                    (errorMessage) => {
+                        // Abaikan error frame kosong saat mencari QR
+                    }
+                );
+                isScannerRunning = true;
+            } catch (err) {
+                console.error("Gagal mengakses kamera:", err);
+                placeholder.classList.remove('hidden');
+                controls.classList.add('hidden');
+                showNotification(
+                    'Kamera Tidak Tersedia',
+                    'Pastikan izin kamera diberikan atau gunakan fitur Simulasi Scan / Input Manual di bawah.',
+                    'warning'
+                );
+            }
+        }
+
+        async function stopScanner() {
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                    isScannerRunning = false;
+                } catch (err) {
+                    console.error("Error menghentikan kamera:", err);
+                }
+            }
+            document.getElementById('camera-placeholder').classList.remove('hidden');
+            document.getElementById('camera-controls').classList.add('hidden');
+        }
+
+        // --- 10. RENDER SIMULASI SCAN CEPAT ---
+        function renderQuickSimList() {
+            const listContainer = document.getElementById('quick-sim-list');
+            const today = getTodayDateString();
+
+            if (athletes.length === 0) {
+                listContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada data atlet.</p>`;
+                return;
+            }
+
+            listContainer.innerHTML = athletes.map(athlete => {
+                const logToday = attendanceLogs.find(l => l.date === today && l.nia === athlete.nia);
+                let statusBadge = '<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">Belum Hadir</span>';
+                
+                if (logToday) {
+                    if (logToday.timeOut) {
+                        statusBadge = '<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Selesai</span>';
+                    } else {
+                        statusBadge = '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-semibold">Latihan</span>';
+                    }
+                }
+
+                const btnColor = currentScanMode === 'IN' 
+                    ? 'bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border-emerald-200' 
+                    : 'bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border-amber-200';
+
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:border-slate-200 bg-slate-50/50 transition">
+                        <div class="min-w-0 pr-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-mono text-[11px] font-bold text-kempo-red">${athlete.nia}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="font-semibold text-xs text-slate-800 truncate mt-0.5">${athlete.name}</div>
+                        </div>
+                        <button onclick="processScan('${athlete.nia}')" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition shrink-0 flex items-center gap-1 ${btnColor}">
+                            <i data-lucide="scan" class="w-3.5 h-3.5"></i>
+                            Simulasi Scan
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- 11. STATISTIK DASHBOARD ---
+        function updateDashboardStats() {
+            const today = getTodayDateString();
+            const todayLogs = attendanceLogs.filter(l => l.date === today);
+
+            const totalAthletes = athletes.length;
+            const presentToday = todayLogs.length;
+            const activeTraining = todayLogs.filter(l => !l.timeOut).length;
+            const completedTraining = todayLogs.filter(l => l.timeOut).length;
+
+            document.getElementById('stat-total-athletes').textContent = totalAthletes;
+            document.getElementById('stat-present-today').textContent = presentToday;
+            document.getElementById('stat-active-training').textContent = activeTraining;
+            document.getElementById('stat-completed-training').textContent = completedTraining;
+        }
+
+        // --- 12. REKAP & LOG KEHADIRAN ---
+        function renderAttendanceLogs() {
+            const tbody = document.getElementById('attendance-table-body');
+            const filterDate = document.getElementById('filter-date').value || getTodayDateString();
+            const filteredLogs = attendanceLogs.filter(l => l.date === filterDate);
+
+            if (filteredLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="py-10 text-center text-slate-400">
+                            <i data-lucide="calendar-x" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                            <p class="text-sm font-medium text-slate-500">Belum ada data kehadiran pada tanggal ${filterDate}</p>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            tbody.innerHTML = filteredLogs.map(log => {
+                const isCompleted = Boolean(log.timeOut);
+                const duration = calculateDuration(log.timeIn, log.timeOut);
+
+                const statusHtml = isCompleted
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Selesai Latihan
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                         <span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span> Sedang Latihan
+                       </span>`;
+
+                const actionBtn = !isCompleted && log.date === getTodayDateString()
+                    ? `<button onclick="processScan('${log.nia}', 'OUT')" class="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg transition">
+                         Absen Pulang
+                       </button>`
+                    : `<span class="text-xs text-slate-400">-</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-mono font-bold text-xs text-kempo-red">${log.nia}</td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-900">${log.name}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600">${log.rank}</td>
+                        <td class="py-3.5 px-4 font-mono text-xs font-semibold text-emerald-700">${log.timeIn}</td>
+                        <td class="py-3.5 px-4 font-mono text-xs font-semibold ${isCompleted ? 'text-amber-700' : 'text-slate-400'}">${log.timeOut || '--:--:--'}</td>
+                        <td class="py-3.5 px-4 text-xs font-medium text-slate-700">${duration}</td>
+                        <td class="py-3.5 px-4">${statusHtml}</td>
+                        <td class="py-3.5 px-4 text-right">${actionBtn}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function exportToCSV() {
+            const filterDate = document.getElementById('filter-date').value || getTodayDateString();
+            const logsToExport = attendanceLogs.filter(l => l.date === filterDate);
+
+            if (logsToExport.length === 0) {
+                showNotification('Data Kosong', `Tidak ada data absensi pada tanggal ${filterDate} untuk diunduh.`, 'warning');
+                return;
+            }
+
+            const dojoName = document.getElementById('dojo-name-display').textContent;
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += `LAPORAN ABSENSI LATIHAN SHORINJI KEMPO (PERKEMI)\n`;
+            csvContent += `Dojo: "${dojoName}",Tanggal: ${filterDate}\n\n`;
+            csvContent += "NIA,Nama Atlet,Tingkatan,Dojo,Waktu Masuk,Waktu Pulang,Durasi Latihan,Status\n";
+
+            logsToExport.forEach(log => {
+                const status = log.timeOut ? "Selesai Latihan" : "Sedang Latihan";
+                const duration = calculateDuration(log.timeIn, log.timeOut);
+                const row = [
+                    `"${log.nia}"`,
+                    `"${log.name}"`,
+                    `"${log.rank}"`,
+                    `"${log.dojo}"`,
+                    `"${log.timeIn}"`,
+                    `"${log.timeOut || '-'}"`,
+                    `"${duration}"`,
+                    `"${status}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Absensi_Kempo_${filterDate}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showNotification('Export Berhasil', `File Absensi_Kempo_${filterDate}.csv berhasil diunduh.`, 'success');
+        }
+
+        function confirmResetDailyLogs() {
+            const filterDate = document.getElementById('filter-date').value || getTodayDateString();
+            openConfirmModal(
+                'Reset Data Kehadiran?',
+                `Semua riwayat absensi pada tanggal ${filterDate} akan dihapus secara permanen. Lanjutkan?`,
+                () => {
+                    attendanceLogs = attendanceLogs.filter(l => l.date !== filterDate);
+                    saveLogs();
+                    updateDashboardStats();
+                    renderAttendanceLogs();
+                    renderQuickSimList();
+                    showNotification('Data Direset', `Riwayat absensi tanggal ${filterDate} telah dikosongkan.`, 'success');
+                }
+            );
+        }
+
+        // --- 13. MANAJEMEN DATA ATLET & KARTU BARCODE ---
+        function renderAthletesTable() {
+            const tbody = document.getElementById('athletes-table-body');
+            const query = document.getElementById('search-athlete').value.toLowerCase();
+
+            const filtered = athletes.filter(a => 
+                a.name.toLowerCase().includes(query) || 
+                a.nia.toLowerCase().includes(query) ||
+                a.rank.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-slate-400 text-sm">
+                            Data atlet tidak ditemukan.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(athlete => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="py-3.5 px-4 font-mono font-bold text-xs text-kempo-red">${athlete.nia}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-900">${athlete.name}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                            ${athlete.rank}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">${athlete.dojo}</td>
+                    <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                        <button onclick="openIdCardModal('${athlete.nia}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5">
+                            <i data-lucide="qr-code" class="w-3.5 h-3.5 text-amber-400"></i>
+                            Lihat Kartu
+                        </button>
+                        <button onclick="confirmDeleteAthlete('${athlete.nia}')" title="Hapus Atlet" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition inline-flex items-center">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function handleAddAthlete(e) {
+            e.preventDefault();
+            const niaInput = document.getElementById('new-nia');
+            const nameInput = document.getElementById('new-name');
+            const rankInput = document.getElementById('new-rank');
+            const dojoInput = document.getElementById('new-dojo');
+
+            const nia = niaInput.value.trim().toUpperCase();
+            const name = nameInput.value.trim();
+            const rank = rankInput.value;
+            const dojo = dojoInput.value.trim();
+
+            if (athletes.some(a => a.nia.toUpperCase() === nia)) {
+                showNotification('NIA Sudah Terdaftar', `Nomor Induk Atlet "${nia}" sudah digunakan oleh atlet lain.`, 'error');
+                return;
+            }
+
+            athletes.push({ nia, name, rank, dojo });
+            saveAthletes();
+
+            // Reset Form
+            niaInput.value = '';
+            nameInput.value = '';
+            
+            updateDashboardStats();
+            renderAthletesTable();
+            renderQuickSimList();
+            showNotification('Atlet Ditambahkan', `${name} (${nia}) berhasil didaftarkan.`, 'success');
+        }
+
+        function confirmDeleteAthlete(nia) {
+            const athlete = athletes.find(a => a.nia === nia);
+            if (!athlete) return;
+
+            openConfirmModal(
+                'Hapus Data Atlet?',
+                `Anda yakin ingin menghapus data atlet "${athlete.name}" (${athlete.nia})?`,
+                () => {
+                    athletes = athletes.filter(a => a.nia !== nia);
+                    saveAthletes();
+                    updateDashboardStats();
+                    renderAthletesTable();
+                    renderQuickSimList();
+                    showNotification('Atlet Dihapus', `Data ${athlete.name} telah dihapus.`, 'success');
+                }
+            );
+        }
+
+        // --- 14. GENERATOR MODAL KARTU ATLET (QR CODE + BARCODE) ---
+        function openIdCardModal(nia) {
+            const athlete = athletes.find(a => a.nia === nia);
+            if (!athlete) return;
+
+            document.getElementById('card-dojo-header').textContent = document.getElementById('dojo-name-display').textContent;
+            document.getElementById('card-nia-badge').textContent = athlete.nia;
+            document.getElementById('card-athlete-name').textContent = athlete.name;
+            document.getElementById('card-athlete-rank').textContent = athlete.rank;
+            document.getElementById('card-athlete-dojo').textContent = athlete.dojo;
+
+            // Render QR Code
+            const qrContainer = document.getElementById('card-qrcode');
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: athlete.nia,
+                width: 128,
+                height: 128,
+                colorDark: "#111827",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            // Render Barcode 1D (Code128)
+            JsBarcode("#card-barcode", athlete.nia, {
+                format: "CODE128",
+                lineColor: "#111827",
+                width: 2,
+                height: 36,
+                displayValue: true,
+                fontSize: 12,
+                margin: 2
+            });
+
+            const modal = document.getElementById('id-card-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeIdCardModal() {
+            const modal = document.getElementById('id-card-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- 15. MODAL KONFIRMASI KUSTOM ---
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        // --- 16. INISIALISASI APLIKASI SAAT HALAMAN DIMUAT ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            
+            // Set filter tanggal ke hari ini
+            document.getElementById('filter-date').value = getTodayDateString();
+            
+            // Jalankan jam digital
+            updateLiveClock();
+            setInterval(updateLiveClock, 1000);
+
+            // Render komponen awal
+            updateDashboardStats();
+            renderQuickSimList();
+            renderAttendanceLogs();
+            renderAthletesTable();
+
+            // Inisialisasi ikon Lucide
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
